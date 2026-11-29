@@ -2,8 +2,8 @@ import * as THREE from "./vendor/three.module.min.js";
 import { GLTFLoader } from "./vendor/GLTFLoader.js";
 import { MeshoptDecoder } from "./vendor/meshopt_decoder.module.js";
 import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
-import { HATS, A, B } from "./hats.js?v=fb69c5a";
-import { loadHeadModel, HeadFitter } from "./headshape.js?v=fb69c5a";
+import { HATS, A, B } from "./hats.js?v=fc4e8ec";
+import { loadHeadModel, HeadFitter } from "./headshape.js?v=fc4e8ec";
 
 /* MediaPipe Tasks Vision: bundled copy first (works offline), CDNs as fallback */
 let FaceLandmarker, ImageSegmenter, FilesetResolver;
