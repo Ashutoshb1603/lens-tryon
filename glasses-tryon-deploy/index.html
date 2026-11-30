@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glasses Try-On — Live Virtual Eyewear Preview</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='9' cy='17' r='6' fill='none' stroke='%237c9cff' stroke-width='3'/%3E%3Ccircle cx='23' cy='17' r='6' fill='none' stroke='%237c9cff' stroke-width='3'/%3E%3Cpath d='M15 16h2' stroke='%237c9cff' stroke-width='3'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#0d0f14; --panel:#151821; --panel2:#1b1f2a; --line:#262b38;
+    --text:#e9ecf2; --muted:#8b93a7; --accent:#7c9cff; --accent2:#5ee0c6;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+    font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:14px}
+  header{display:flex;align-items:center;justify-content:space-between;
+    padding:14px 22px;border-bottom:1px solid var(--line)}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;letter-spacing:.2px}
+  .brand svg{width:26px;height:26px}
+  .status{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
+  .pill{padding:4px 10px;border-radius:999px;background:var(--panel2);border:1px solid var(--line)}
+  .pill.ok{color:var(--accent2)} .pill.err{color:#ff7b7b}
+  main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;padding:18px 22px;
+    height:calc(100% - 59px)}
+  @media (max-width:900px){main{grid-template-columns:1fr;height:auto;padding:10px;gap:10px}
+    header{padding:10px 12px} .viewport{min-height:0;aspect-ratio:3/4;flex:none;max-height:68vh} aside{overflow:visible}
+    .stagebar .row{width:100%} .stagebar button,.stagebar .btn{flex:1;justify-content:center;padding:9px 8px} .hint{font-size:12px}}
+  .stage{display:flex;flex-direction:column;gap:12px;min-height:0}
+  .viewport{position:relative;flex:1;min-height:360px;background:#07080b;border:1px solid var(--line);
+    border-radius:var(--radius);overflow:hidden;display:flex;align-items:center;justify-content:center;touch-action:none}
+  .viewport canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+  .viewport canvas.mirror{transform:scaleX(-1)}
+  #ovl{pointer-events:none}
+  .viewport.live{cursor:grab} .viewport.live:active{cursor:grabbing}
+  .empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:14px;text-align:center;color:var(--muted);padding:20px}
+  .empty h2{margin:0;color:var(--text);font-size:20px;font-weight:600}
+  .empty p{margin:0;max-width:420px;line-height:1.5}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  button,.btn{appearance:none;border:1px solid var(--line);background:var(--panel2);color:var(--text);
+    padding:9px 14px;border-radius:10px;font:inherit;font-weight:500;cursor:pointer;transition:.15s;
+    display:inline-flex;align-items:center;gap:8px;user-select:none}
+  button:hover,.btn:hover{border-color:#3a4256;background:#222736}
+  button.primary,.btn.primary{background:var(--accent);border-color:var(--accent);color:#0b1020;font-weight:600}
+  button.primary:hover{filter:brightness(1.08)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.small{padding:5px 10px;font-size:12.5px}
+  .stagebar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+  .hint{color:var(--muted);font-size:12.5px}
+  aside{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px;
+    overflow:auto;display:flex;flex-direction:column;gap:18px}
+  aside h3{margin:0 0 10px;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);font-weight:600;
+    display:flex;justify-content:space-between;align-items:center}
+  .swatches{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .sw{display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;padding:6px 2px;border-radius:10px;
+    border:1px solid transparent}
+  .sw canvas{width:60px;height:60px;border-radius:10px;background:linear-gradient(#e9e4dd,#cfc8be)}
+  .sw span{font-size:11.5px;color:var(--muted);text-align:center;line-height:1.2}
+  .sw.active{border-color:var(--accent);background:rgba(124,156,255,.08)}
+  .sw.active span{color:var(--text)}
+  .ctl{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+  .ctl label{display:flex;justify-content:space-between;font-size:13px}
+  .ctl label b{font-weight:500;color:var(--muted)}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  .toggle{display:flex;align-items:center;justify-content:space-between;padding:6px 0;font-size:13px;gap:10px}
+  .toggle input[type=checkbox]{width:36px;height:20px;accent-color:var(--accent);flex:none}
+  .toggle input[type=color]{width:44px;height:26px;padding:0;border:1px solid var(--line);border-radius:6px;background:none;cursor:pointer}
+  .upload{border:1px dashed #3a4256;border-radius:10px;padding:10px;text-align:center;color:var(--muted);
+    cursor:pointer;font-size:12.5px;margin-top:10px;display:block}
+  .upload:hover{border-color:var(--accent);color:var(--text)}
+  input[type=file]{display:none}
+  .foot{color:var(--muted);font-size:11.5px;line-height:1.5}
+  select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:5px 8px;font:inherit}
+  .split{position:absolute;top:0;bottom:0;width:2px;background:#fff;opacity:.8;left:50%;display:none;pointer-events:none}
+  .tag{position:absolute;top:10px;padding:3px 8px;border-radius:6px;background:rgba(0,0,0,.55);font-size:11.5px;display:none;pointer-events:none}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 32 32"><circle cx="9" cy="17" r="6" fill="none" stroke="#7c9cff" stroke-width="3"/><circle cx="23" cy="17" r="6" fill="none" stroke="#7c9cff" stroke-width="3"/><path d="M15 16h2M3 15l-2-4M29 15l2-4" stroke="#7c9cff" stroke-width="3" stroke-linecap="round"/></svg>
+    Glasses Try-On
+  </div>
+  <div class="status"><span id="fps" class="pill" style="display:none">— fps</span><span id="status" class="pill">Loading model…</span></div>
+</header>
+
+<main>
+  <section class="stage">
+    <div class="viewport" id="viewport">
+      <canvas id="out"></canvas>
+      <canvas id="ovl"></canvas>
+      <div class="split" id="splitLine"></div><span class="tag" id="tagA" style="left:10px">Before</span><span class="tag" id="tagB" style="right:10px">After</span>
+      <div class="empty" id="empty">
+        <h2>Try on glasses, live</h2>
+        <p>Start your camera for a live preview, or upload a clear photo of your face. Take off your own glasses first, and keep your whole face and both ears in frame.</p>
+        <div class="row" style="justify-content:center">
+          <button class="primary" id="camBtn2" disabled>Start camera</button>
+          <label class="btn" for="photoIn">Upload photo</label>
+        </div>
+      </div>
+    </div>
+    <div class="stagebar">
+      <div class="row">
+        <button class="primary" id="camBtn" disabled>Start camera</button>
+        <label class="btn" for="photoIn">Upload photo</label>
+        <button id="snapBtn" disabled>Save snapshot</button>
+        <button id="cmpBtn" disabled title="Hold to see the picture without the glasses">Hold to compare</button>
+        <label class="btn" for="modelIn" id="modelPick" style="display:none">Load model file (.task)</label>
+      </div>
+      <div class="hint" id="hint">Tip: drag the glasses to move them, scroll to resize them.</div>
+    </div>
+  </section>
+
+  <aside>
+    <div>
+      <h3>Frames</h3>
+      <div class="swatches" id="swatches"></div>
+      <label class="upload" for="glassIn">＋ Upload your own glasses image (front-on product photo)</label>
+      <div class="toggle" id="colorRow" style="margin-top:8px">Frame colour <input type="color" id="color"></div>
+      <div class="toggle" id="lensRow">Lenses <select id="lens"></select></div>
+      <div class="ctl" style="margin-top:6px"><label>Lens darkness <b id="v_dens"></b></label><input type="range" id="dens" min="0.3" max="2" step="0.01" value="1"></div>
+    </div>
+
+    <div>
+      <h3>Fit <button class="small" id="resetBtn">Reset</button></h3>
+      <div class="ctl"><label>Size <b id="v_size"></b></label><input type="range" id="size" min="0.8" max="1.25" step="0.005"></div>
+      <div class="ctl"><label>Height on nose <b id="v_y"></b></label><input type="range" id="y" min="-15" max="15" step="0.25"></div>
+      <div class="ctl"><label>Left / right <b id="v_x"></b></label><input type="range" id="x" min="-10" max="10" step="0.25"></div>
+      <div class="ctl"><label>Distance from face <b id="v_z"></b></label><input type="range" id="z" min="-8" max="14" step="0.25"></div>
+      <div class="ctl"><label>Tilt <b id="v_tilt"></b></label><input type="range" id="tilt" min="-10" max="20" step="0.5"></div>
+      <div class="ctl"><label>Rotate <b id="v_roll"></b></label><input type="range" id="roll" min="-10" max="10" step="0.25"></div>
+    </div>
+
+    <div>
+      <h3>Look</h3>
+      <div class="ctl"><label>Shadow on face <b id="v_shadow"></b></label><input type="range" id="shadow" min="0" max="1" step="0.01" value="0.5"></div>
+      <div class="ctl"><label>Lens reflections <b id="v_refl"></b></label><input type="range" id="refl" min="0" max="2" step="0.01" value="1"></div>
+      <div class="ctl"><label>Brightness <b id="v_bright"></b></label><input type="range" id="bright" min="0.5" max="1.6" step="0.01" value="1"></div>
+      <div class="ctl"><label>Match picture softness and grain <b id="v_match"></b></label><input type="range" id="match" min="0" max="2" step="0.01" value="1"></div>
+    </div>
+
+    <div id="customBox" style="display:none">
+      <h3>Uploaded glasses</h3>
+      <p id="customNote" style="font-size:12px;opacity:.7;margin:0 0 6px"></p>
+      <div class="toggle">Remove background <input type="checkbox" id="keyBg" checked></div>
+      <div class="ctl"><label>Background tolerance <b id="v_tol"></b></label><input type="range" id="tol" min="5" max="120" step="1" value="40"></div>
+      <div class="ctl"><label>Lens see-through <b id="v_see"></b></label><input type="range" id="see" min="0" max="1" step="0.01" value="0.35"></div>
+    </div>
+
+    <div>
+      <h3>View</h3>
+      <div class="toggle">Hide the arms behind head, ears and hair <input type="checkbox" id="occlude" checked></div>
+      <div class="toggle">Before / after split <input type="checkbox" id="split"></div>
+      <div class="toggle">Show tracking overlay <input type="checkbox" id="debug"></div>
+    </div>
+
+    <div class="foot">
+      Runs fully in your browser. MediaPipe Face Landmarker tracks the face in 3D; the glasses are a 3D model placed on it, hidden where the head is in front, lit and softened to match the picture. No images leave your device.
+    </div>
+  </aside>
+</main>
+
+<video id="video" playsinline muted style="display:none"></video>
+<input type="file" id="photoIn" accept="image/*">
+<input type="file" id="glassIn" accept="image/*">
+<input type="file" id="modelIn" accept=".task,application/octet-stream">
+
+<script type="module" src="./app.js"></script>
+</body>
+</html>
