@@ -167,6 +167,7 @@ function select(it) {
   cur = it; ensure(it);
   sw.querySelectorAll(".sw").forEach(e => e.classList.remove("active")); it.el?.classList.add("active");
   $("customBox").style.display = it.custom ? "" : "none"; $("colorRow").style.display = it.custom || it.model ? "none" : ""; $("lensRow").style.display = it.custom ? "none" : "";
+  $("dens").disabled = $("refl").disabled = !!it.custom;   // an uploaded picture has no separate lens material
   if (!it.custom) { $("color").value = it.G.color; $("lens").value = it.G.lensId; }
   syncFitUI(); requestStill();
 }
@@ -187,6 +188,7 @@ for (const k of ["shadow", "refl", "bright", "match", "dens", "tol", "see"]) {
   const el = $(k); $("v_" + k).textContent = FMT[k](+el.value);
   el.addEventListener("input", () => { S[k] = +el.value; $("v_" + k).textContent = FMT[k](S[k]); if ((k === "tol" || k === "see") && window.__recut) window.__recut(); requestStill(); });
 }
+document.querySelectorAll(".ctl, .toggle").forEach(c => { const i = c.querySelector("input, select"); if (i && !i.labels.length) i.setAttribute("aria-label", (c.querySelector("label") || c).firstChild.textContent.trim()); });
 for (const k of ["occlude", "split", "debug", "keyBg"]) $(k).addEventListener("change", e => { S[k] = e.target.checked; if (k === "keyBg" && window.__recut) window.__recut(); requestStill(); });
 $("resetBtn").onclick = () => { cur.fit = { ...FIT_DEFAULT, ...(cur.base || {}) }; syncFitUI(); requestStill(); };
 const cmp = $("cmpBtn"), setOrig = v => { S.showOrig = v; requestStill(); };
@@ -367,7 +369,7 @@ function render(source, W, H, pose, live) {
       const hz = headG.worldToLocal(G.root.localToWorld(_v2.set(G.hinge.x * T.side, G.hinge.y, G.hinge.z))).z,
         f = (hz - to[3]) / (hz - to[2]),
         cut = T.model ? f * _v2.set(G.hinge.x * T.side, G.hinge.y, G.hinge.z).distanceTo(_v) / (T.L0 * T.pivot.scale.z) : f;
-      T.mats.forEach(mt => mt.userData.cut.value = S.occlude ? cut : 1);
+      T.mats.forEach(mt => mt.userData.cut.value = S.occlude ? cut : 9);
       // hair that covers the ear also covers the arm
       const hp = project(pose, T.side * (m.ex + 2), m.ey - 8, m.ez - 20, W, H), cov = hairOn && S.occlude ? clamp((hairAt(hp[0], hp[1], W, H) - 0.3) / 0.3, 0, 1) : 0;
       earCov[i] = live ? earCov[i] + (cov - earCov[i]) * 0.3 : cov;
@@ -491,6 +493,7 @@ function loop() {
   rafId = requestAnimationFrame(loop);
   if (video.readyState < 2 || video.currentTime === lastVT) return;
   lastVT = video.currentTime;
+  if (frameCv.width !== video.videoWidth || frameCv.height !== video.videoHeight) { frameCv.width = video.videoWidth; frameCv.height = video.videoHeight; resetFilters(); }   // phone rotated
   const t = performance.now(), W = frameCv.width, H = frameCv.height;
   frameCtx.drawImage(video, 0, 0, W, H);          // freeze one frame: track and draw on the same pixels
   const res = landmarker.detectForVideo(frameCv, t), lm = res.faceLandmarks && res.faceLandmarks[0];
